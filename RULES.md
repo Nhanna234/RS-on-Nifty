@@ -26,7 +26,7 @@ Any other index that fails to download stops the run with a message.
 - Insurers, fund houses, brokers, exchanges, depositories, rating agencies, fintech, holding companies and investment companies are **not** lenders under this rule and stay in.
 - The Basic Industry is read from NSE's quote data, only for stocks whose broad sector is Financial Services, and kept for 30 days.
 - If NSE does not answer, these fallback rules decide instead, and the results say so: "Bank" in the company name; membership of NSE's Nifty NBFC index; housing-finance or lending words in the company name (excluding names with insurance, asset management, holding, exchange, depository, registrar, broking or securities); a short list of government financial institutions (see Parameters).
-- **And all other financial companies (tick box; ticked by default in the Backtest tab, unticked in the Screener).** With it ticked, every company in NSE's Financial Services sector is left out, not only lenders: insurers, fund houses, brokers, exchanges, depositories, rating agencies, fintech, holding and investment companies too. It works in both tabs and in the start-month test (6.2).
+- **And all other financial companies (tick box; unticked by default in both the Backtest tab and the Screener).** With it ticked, every company in NSE's Financial Services sector is left out, not only lenders: insurers, fund houses, brokers, exchanges, depositories, rating agencies, fintech, holding and investment companies too. It works in both tabs and in the start-month test (6.2).
 - Your **Always exclude** and **Never exclude** symbol lists override everything above. They are remembered in your browser. The Always exclude list removes any stock you name, financial or not (for example `DIACABS, CUPID`).
 - Every run lists the companies left out and the other financial companies kept, with the source of each decision.
 - For US stocks the industry in the stock list decides instead (for the Nasdaq 100, its ICB industry and subsector): a stock is a lender when that industry names a bank, a consumer or commercial lender, a mortgage lender or mortgage REIT, or a savings institution. The Nasdaq-100's own rules already leave out financial companies, so for that index the filter normally removes nothing; it matters for an uploaded US list. The Always and Never exclude lists work the same way.
@@ -367,6 +367,9 @@ The values the code uses. This section is generated from the code; the website a
 ---
 
 ## 13. Change log
+
+**28 Nov 2026 (7)**
+- The tick box **"and all other financial companies"** is now **unticked** by default in the Backtest tab. Lending companies (banks, NBFCs, housing finance, financial institutions) are still left out; insurers, fund houses, brokers, exchanges, depositories, rating agencies, fintech and holding companies are back in the stock list. Tick the box to leave the whole Financial Services sector out again.
 
 **28 Nov 2026 (6)**
 - The default **cost per buy / sell** is now **1%** (was 0.2%). 0.2% roughly covers brokerage and taxes on large caps, but the strategy buys mostly small and mid caps at the opening price, where the spread and the opening gap usually cost more. 1% each side is a deliberately cautious figure. You can still type any value.
