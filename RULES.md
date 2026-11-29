@@ -112,7 +112,7 @@ Daily prices are then turned into monthly candles: open = the month's first open
 
 The **buy level** ("Buy at RS % or more") is set separately from the RS threshold; both start at 95%. Set it to 100 to buy only stocks at a new 12-month RS high; the "higher than two month-ends earlier" path then never applies. It cannot be below the RS threshold (a lower value is replaced by the threshold), because such a stock would be sold at the next month-end. The sell rule (4.4) always uses the RS threshold, not the buy level. Setup A + second chance (4.12) does not use the buy level.
 
-**4.3 Ranking.** If more stocks qualify than there are empty slots, they are sorted by the chosen ranking (closing range by default; or 6-month or 12-month price return), highest first; ties are broken by the higher RS ratio, then the higher monthly return, then the symbol in alphabetical order. The top ones fill the empty slots.
+**4.3 Ranking.** If more stocks qualify than there are empty slots, they are sorted by the chosen ranking (**12-month price return by default**; or closing range, or 6-month price return), highest first. 12-month return = the month-end close ÷ the close 12 months earlier − 1; a stock without 13 month-ends of prices has none and goes to the end of the list; ties are broken by the higher RS ratio, then the higher monthly return, then the symbol in alphabetical order. The top ones fill the empty slots.
 
 **4.4 Sell rule (checked at each month-end, for stocks held).** A stock is sold at the next month's first open when, at the month-end, any of these is true (the first one found is the reason shown):
 1. it has no closing price that month ("Price data stopped");
@@ -156,7 +156,7 @@ A held stock is **never swapped** for a better candidate. It stays until a sell 
   2. its close is now at least the near-high level (95%) of its 12-month highest close again;
   3. RS ratio, EMA, closing range and monthly return pass the same tests as Setup A (points 3 to 5).
   After a second chance it needs another pause before the next one. This applies to every stock, whether it was missed, bought and sold, or never considered; a stock already held is not bought again. After the window, a stock can come back only through a new Setup A.
-- **Slots and ranking.** Setup A and second-chance stocks compete for the free slots in one list, ranked as in 4.3 (closing range, then RS, then monthly return).
+- **Slots and ranking.** Setup A and second-chance stocks compete for the free slots in one list, ranked as in 4.3 (the chosen ranking, then RS, then monthly return).
 - **The 12-month high rolls.** Old prices drop out of the 12-month window, so a stock can come within 5% of its 12-month high because an older, higher close has dropped out, not because of a breakout. This is accepted (user's choice, 26 Nov 2026).
 - Trades, holdings, the orders panel and the running month show each stock's signal (A or C for second chance), and "How the trades went" shows results for each.
 
@@ -240,7 +240,7 @@ These are recommendations for following the strategy with real money. The code d
 |---|---|---|
 | Month used for the filters | The latest month, usually still running | Completed months only |
 | RS rule | Marked if at a 12-month high or at/above the threshold, in any shown month | At a 12-month high, or at/above the buy level **and** higher than 2 month-ends earlier |
-| Ranking | None (sorted for display) | Closing range (or chosen ranking), then RS ratio, then monthly return |
+| Ranking | None (sorted for display) | Chosen ranking (12-month return by default), then RS ratio, then monthly return |
 | History needed | 13 month-ends | 12 month-ends |
 | Prices | 3 years of Yahoo monthly prices | Daily prices from 2010, cleaned, turned into monthly candles |
 | Default RS threshold | 100% | 95% (buy level 95% too) |
@@ -319,7 +319,7 @@ The values the code uses. This section is generated from the code; the website a
 | Backtest | Price above 12-month EMA (entry and exit) | On | settings.py `BT_DEFAULTS` |
 | Backtest | Minimum closing range | 75% | settings.py `BT_DEFAULTS` |
 | Backtest | Minimum monthly return | 5% | settings.py `BT_DEFAULTS` |
-| Backtest | Ranking of candidates | Closing range (choices: Closing range, 6-month return, 12-month return) | settings.py `BT_DEFAULTS`, bt_engine.py `RANKINGS` |
+| Backtest | Ranking of candidates | 12-month return (choices: Closing range, 6-month return, 12-month return) | settings.py `BT_DEFAULTS`, bt_engine.py `RANKINGS` |
 | Backtest | Entry rule (default) | RS rule (choices: RS rule; Setup A: first close near the 12-month high, with a second chance after a pause) | settings.py `BT_DEFAULTS`, bt_engine.py `ENTRY_RULES` |
 | Setup A | Setup A: close at least this share of the highest close | 95% | settings.py `BT_DEFAULTS` |
 | Setup A | Setup A: highest close measured over | 12 months | bt_engine.py `HIGH_WINDOW` |
@@ -367,6 +367,9 @@ The values the code uses. This section is generated from the code; the website a
 ---
 
 ## 13. Change log
+
+**29 Nov 2026**
+- The default **ranking** in the Backtest tab is now **12-month return** (was closing range). When more stocks qualify than there are empty slots, the ones that rose most over the last 12 months are bought first. Research (28 Nov): among stocks that already pass the buy rules, closing range did not predict later returns, while 12-month return did; from 2016 to 2026 the 12-month ranking returned about 48% a year against about 39% for closing range, but its worst fall was deeper (about −39% against −23%, in the 2018 small-cap fall). Closing range and 6-month return remain choices in the settings. The closing-range minimum (75%) is unchanged.
 
 **28 Nov 2026 (7)**
 - The tick box **"and all other financial companies"** is now **unticked** by default in the Backtest tab. Lending companies (banks, NBFCs, housing finance, financial institutions) are still left out; insurers, fund houses, brokers, exchanges, depositories, rating agencies, fintech and holding companies are back in the stock list. Tick the box to leave the whole Financial Services sector out again.

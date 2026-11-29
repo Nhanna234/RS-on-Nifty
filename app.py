@@ -687,7 +687,7 @@ def prepare_backtest(req, progress=None):
         "cost": max(0.0, float(req.get("cost", BT_DEFAULTS["cost"]))) / 100.0,
         "cash_yield": float(req.get("cashYield", 6)) / 100.0,
         "capital": max(1000.0, float(req.get("capital", MARKETS[market]["capital"]))),
-        "ranking": req.get("ranking") if req.get("ranking") in bt_engine.RANKINGS else "cr",
+        "ranking": req.get("ranking") if req.get("ranking") in bt_engine.RANKINGS else BT_DEFAULTS["ranking"],
         **entry_settings(req),
     }
 
@@ -897,7 +897,7 @@ def run_compare(req, progress=None, step=None):
         "cost": max(0.0, float(req.get("cost", BT_DEFAULTS["cost"]))) / 100.0,
         "cash_yield": float(req.get("cashYield", 6)) / 100.0,
         "capital": max(1000.0, float(req.get("capital", 1_000_000))),
-        "ranking": req.get("ranking") if req.get("ranking") in bt_engine.RANKINGS else "cr",
+        "ranking": req.get("ranking") if req.get("ranking") in bt_engine.RANKINGS else BT_DEFAULTS["ranking"],
         **entry_settings(req),
     }
 
