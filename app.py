@@ -23,6 +23,7 @@ import lender_filter
 import market_dash
 import price_snapshot
 import rs_leaders
+import research_doc
 import rules_doc
 import sectors
 import settings
@@ -1060,6 +1061,12 @@ def market_loaders():
         nbfc_index=load_nbfc_index, lender_cache=basic_industry_cache, monthly=_md_monthly)
 
 
+@st.cache_data(max_entries=2, show_spinner=False)
+def research_pdf_b64(mtime):
+    """RESEARCH.md as a PDF, base64 for the browser; remade when the file changes (mtime is the cache key)."""
+    return base64.b64encode(research_doc.research_pdf()).decode("ascii")
+
+
 def run_market(kind, request, step=None):
     """One request from the Market breadth or Sector rotation tab."""
     L = market_loaders()
@@ -1186,6 +1193,8 @@ request = rs_dashboard(
                             for k, m in MARKETS.items()}},
     btResult=st.session_state.get("bt_result"),
     rulesMd=rules_doc.rules_for_app(),
+    researchMd=research_doc.research_for_app(),
+    researchPdf=st.session_state.get("research_pdf"),
     cmpResult=st.session_state.get("cmp_result"),
     sweepResult=st.session_state.get("sweep_result"),
     mktBreadth=st.session_state.get("md_breadth"),
@@ -1236,15 +1245,18 @@ if request and request.get("nonce") and request["nonce"] != st.session_state.get
             outcome = run_sweep(request, show_progress, show_step)
         elif kind in MD_KEYS:
             outcome = run_market(kind, request, show_step)
+        elif kind == "research_pdf":
+            outcome = {"ok": True, "name": research_doc.PDF_NAME, "pdf": research_pdf_b64(research_doc.RESEARCH_PATH.stat().st_mtime)}
         else:
             outcome = run_screen(request)
     except Exception as e:
-        what = {"backtest": "backtest", "compare": "comparison", "sweep": "start-month test",
+        what = {"backtest": "backtest", "compare": "comparison", "sweep": "start-month test", "research_pdf": "PDF",
                 **{k: "market page" for k in MD_KEYS}}.get(kind, "screen")
         outcome = {"ok": False, "error": f"The {what} stopped with an error: {type(e).__name__}: {e}"}
     progress_slot.empty()
     outcome["nonce"] = request["nonce"]
-    st.session_state[{"backtest": "bt_result", "compare": "cmp_result", "sweep": "sweep_result", **MD_KEYS}.get(kind, "result")] = outcome
+    st.session_state[{"backtest": "bt_result", "compare": "cmp_result", "sweep": "sweep_result", "research_pdf": "research_pdf",
+                      **MD_KEYS}.get(kind, "result")] = outcome
     st.rerun()
 
 

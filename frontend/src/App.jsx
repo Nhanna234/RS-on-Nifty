@@ -69,6 +69,31 @@ export default function App() {
     sendValue({ nonce: `o-${Date.now().toString(36)}`, kind: "logout" });
   };
 
+  /* ---------- Research tab: the PDF is made in Python on request and sent back as base64 ---------- */
+  const [pdfPending, setPdfPending] = useState(null);
+  const [pdfError, setPdfError] = useState(null);
+  const askPdf = () => {
+    setPdfError(null);
+    if (!embedded) {
+      setPdfError("The PDF is made by the Python app. Start it with: streamlit run app.py");
+      return;
+    }
+    const nonce = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    setPdfPending(nonce);
+    sendValue({ nonce, kind: "research_pdf" });
+  };
+  const pdfResult = args?.researchPdf || null;
+  useEffect(() => {
+    if (!pdfPending || !pdfResult || pdfResult.nonce !== pdfPending) return;
+    setPdfPending(null);
+    if (!pdfResult.ok) {
+      setPdfError(pdfResult.error || "The PDF could not be made.");
+      return;
+    }
+    const bytes = Uint8Array.from(atob(pdfResult.pdf), (c) => c.charCodeAt(0));
+    downloadBlob(pdfResult.name || "research.pdf", new Blob([bytes], { type: "application/pdf" }));
+  }, [pdfResult, pdfPending]);
+
   /* ---------- Market breadth and Sector rotation tabs (moved from the Abdullah Dashboard) ---------- */
   const [dashPending, setDashPending] = useState({}); // page kind -> nonce
   const queued = useRef([]);
@@ -140,6 +165,9 @@ export default function App() {
           <button type="button" className={tab === "rules" ? "on" : ""} aria-current={tab === "rules"} onClick={() => setTab("rules")}>
             Rules
           </button>
+          <button type="button" className={tab === "research" ? "on" : ""} aria-current={tab === "research"} onClick={() => setTab("research")}>
+            Research
+          </button>
         </nav>
         <p className="masthead-note">
           {tab === "breadth" || tab === "sectors"
@@ -164,6 +192,15 @@ export default function App() {
         <Market page={tab} args={dashArgs} ask={ask} pending={dashPending} />
       ) : tab === "rules" ? (
         <Rules markdown={args.rulesMd} />
+      ) : tab === "research" ? (
+        <Rules markdown={args.researchMd} source="RESEARCH.md" emptyTitle="Research notes" tocDepth={3}>
+          <div className="research-actions">
+            <button type="button" className="run-btn" onClick={askPdf} disabled={Boolean(pdfPending)}>
+              {pdfPending ? "Making the PDF…" : "Download as PDF"}
+            </button>
+            {pdfError ? <p className="err">{pdfError}</p> : <p>Every question and table on this page, in one file.</p>}
+          </div>
+        </Rules>
       ) : tab === "backtest" ? (
         <Backtest
           indices={args.indices}

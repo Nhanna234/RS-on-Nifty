@@ -378,7 +378,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 @media (max-width: 900px) {
   .bt-hero { grid-template-columns: 1fr; }
-  .tabs { margin-left: 0; }
+  .tabs { margin-left: 0; max-width: 100%; overflow-x: auto; }
+  .tabs button { white-space: nowrap; padding: 6px 12px; }
 }
 @media (max-width: 560px) {
   .controls.bt-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -454,6 +455,15 @@ button, input, select { font: inherit; color: inherit; }
 .rules-toc button.on { background: var(--surface); color: var(--ink); box-shadow: inset 2px 0 0 var(--teal-700); }
 .rules-updated, .rules-src { margin: 14px 8px 0; font-size: 12px; color: var(--ink-3); }
 .rules-src a { color: var(--teal-700); }
+.rules-toc.deep { max-height: calc(100vh - 24px); overflow-y: auto; }
+.rules-toc li.sub button { padding: 4px 8px 4px 20px; font-size: 12px; color: var(--ink-3); }
+.rules-toc li.sub button.on, .rules-toc li.sub button:hover { color: var(--ink); }
+.research-actions { margin: 4px 0 16px; display: flex; flex-direction: column; gap: 6px; }
+.rules-toc .research-actions .run-btn { width: 100%; margin-top: 0; padding: 0 16px; text-align: center; background: var(--ink); color: #fff; box-shadow: none; }
+.rules-toc .research-actions .run-btn:hover { background: var(--teal-900); color: #fff; }
+.rules-toc .research-actions .run-btn:disabled { background: var(--ink-3); }
+.research-actions p { margin: 0; font-size: 12px; color: var(--ink-3); }
+.research-actions p.err { color: var(--red-700, #a8332a); }
 .rules-body { margin-top: 0; padding: 22px clamp(18px, 3vw, 40px) 30px; font-size: 14.5px; line-height: 1.6; }
 .rules-body > * { max-width: 80ch; }
 .rules-body h1 { font-family: var(--display); font-size: 30px; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 12px; }
@@ -471,6 +481,8 @@ button, input, select { font: inherit; color: inherit; }
 .rules-body a { color: var(--teal-700); }
 @media (max-width: 900px) {
   .rules-page { grid-template-columns: 1fr; }
+  .rules-toc.deep { position: static; max-height: none; }
+  .rules-toc.deep li.sub { display: none; }
   .rules-toc { position: static; }
 }
 

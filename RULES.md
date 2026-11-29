@@ -368,6 +368,9 @@ The values the code uses. This section is generated from the code; the website a
 
 ## 13. Change log
 
+**29 Nov 2026 (3)**
+- Added a **Research** tab: every research question tested so far, with the data behind each answer, downloadable as a PDF (source: RESEARCH.md). No change to the screener or backtest rules.
+
 **29 Nov 2026 (2)**
 - The default **start month** in the Backtest tab is now **January 2022** (was January 2015). The index lists the app uses are today's, so the further back a backtest starts, the more it includes stocks that only joined the index because they rose later. Earlier start months (from January 2012) can still be chosen. "Compare all indices" still adds a run from January 2015 as before.
 

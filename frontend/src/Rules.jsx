@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 
-/* The Rules tab shows RULES.md from the repository, with its Parameters section regenerated from the code. */
+/* The Rules tab shows RULES.md from the repository, with its Parameters section regenerated from the code.
+   The Research tab uses the same page for RESEARCH.md: its contents list also shows the questions (### headings),
+   and the download button sits above the contents. */
 const slug = (t) =>
   t
     .toLowerCase()
@@ -9,14 +11,16 @@ const slug = (t) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-export default function Rules({ markdown }) {
+export default function Rules({ markdown, source = "RULES.md", emptyTitle = "Rules", tocDepth = 2, children = null }) {
   const bodyRef = useRef(null);
   const [active, setActive] = useState(null);
 
   const { html, toc, updated } = useMemo(() => {
-    const src = markdown || "# Rules\n\nThe rules document has not loaded yet.";
+    const src = markdown || `# ${emptyTitle}\n\nThe document has not loaded yet.`;
     const tokens = marked.lexer(src);
-    const toc = tokens.filter((t) => t.type === "heading" && t.depth === 2).map((t) => ({ text: t.text, id: slug(t.text) }));
+    const toc = tokens
+      .filter((t) => t.type === "heading" && t.depth >= 2 && t.depth <= tocDepth)
+      .map((t) => ({ text: t.text.replace(/\*\*/g, ""), id: slug(t.text), depth: t.depth }));
     const log = src.split(/^## .*Change log.*$/m)[1] || "";
     const m = log.match(/^\*\*([^*]+)\*\*/m);
     return { html: marked.parser(tokens), toc, updated: m ? m[1] : null };
@@ -43,11 +47,12 @@ export default function Rules({ markdown }) {
 
   return (
     <div className="rules-page">
-      <aside className="rules-toc" aria-label="Contents">
+      <aside className={`rules-toc${tocDepth > 2 ? " deep" : ""}`} aria-label="Contents">
+        {children}
         <p className="rules-toc-title">Contents</p>
         <ol>
           {toc.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} className={t.depth > 2 ? "sub" : ""}>
               <button type="button" className={active === t.id ? "on" : ""} onClick={() => go(t.id)}>
                 {t.text}
               </button>
@@ -56,7 +61,7 @@ export default function Rules({ markdown }) {
         </ol>
         {updated && <p className="rules-updated">Last change: {updated}</p>}
         <p className="rules-src">
-          Source: <a href="https://github.com/Nhanna234/RS-on-Nifty/blob/main/RULES.md" target="_blank" rel="noopener noreferrer">RULES.md</a> in the repository.
+          Source: <a href={`https://github.com/Nhanna234/RS-on-Nifty/blob/main/${source}`} target="_blank" rel="noopener noreferrer">{source}</a> in the repository.
         </p>
       </aside>
       <article className="rules-body panel" ref={bodyRef} dangerouslySetInnerHTML={{ __html: html }} />
