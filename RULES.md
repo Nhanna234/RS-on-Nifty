@@ -135,7 +135,7 @@ A held stock is **never swapped** for a better candidate. It stays until a sell 
 
 **4.7 Valuation.** The portfolio is valued at each month-end close (a stock without a close that month is valued at its last close).
 
-**4.8 Period.** Start month from January 2012; end month at most the last completed month. The portfolio starts in cash at the close of the month before the start month.
+**4.8 Period.** Start month from January 2012 (the Backtest tab starts at **January 2022** unless you change it); end month at most the last completed month. The portfolio starts in cash at the close of the month before the start month.
 
 **4.9 Trade records.** A trade's return includes the cost on both sides. Months held = sell month − buy month. Positions still open at the end are valued at the last close without a selling cost and marked "Still held".
 
@@ -309,7 +309,7 @@ The values the code uses. This section is generated from the code; the website a
 | Screener | Weekly drill-down: latest week's closing range above | 75% | settings.py `WEEKLY_CR_REQ` |
 | Screener | Price history downloaded | 3y of monthly prices | settings.py `SCREENER_PRICE_PERIOD` |
 | Screener | RS line drawn per stock | 24 months | settings.py `RS_TRAIL_MONTHS` |
-| Backtest | Default start month | 2015-01 | settings.py `BT_DEFAULTS` |
+| Backtest | Default start month | 2022-01 | settings.py `BT_DEFAULTS` |
 | Backtest | Default end month | the last completed month | bt_data.py `last_completed_month` |
 | Backtest | Earliest start month | 2012-01 | bt_data.py `EARLIEST_START` |
 | Backtest | Stocks held (slots) | 10 | settings.py `BT_DEFAULTS` |
@@ -367,6 +367,9 @@ The values the code uses. This section is generated from the code; the website a
 ---
 
 ## 13. Change log
+
+**29 Nov 2026 (2)**
+- The default **start month** in the Backtest tab is now **January 2022** (was January 2015). The index lists the app uses are today's, so the further back a backtest starts, the more it includes stocks that only joined the index because they rose later. Earlier start months (from January 2012) can still be chosen. "Compare all indices" still adds a run from January 2015 as before.
 
 **29 Nov 2026**
 - The default **ranking** in the Backtest tab is now **12-month return** (was closing range). When more stocks qualify than there are empty slots, the ones that rose most over the last 12 months are bought first. Research (28 Nov): among stocks that already pass the buy rules, closing range did not predict later returns, while 12-month return did; from 2016 to 2026 the 12-month ranking returned about 48% a year against about 39% for closing range, but its worst fall was deeper (about −39% against −23%, in the 2018 small-cap fall). Closing range and 6-month return remain choices in the settings. The closing-range minimum (75%) is unchanged.

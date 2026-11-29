@@ -54,7 +54,7 @@ WEEKLY_CR_REQ = 75            # weekly drill-down: latest week's closing range m
 RS_INDEX_TICKER = MARKETS["IN"]["rs_index"]  # Nifty 50 price index on Yahoo: the denominator of relative strength
 
 # ---- backtest
-BT_DEFAULTS = {"index": DEFAULT_INDEX, "start": "2015-01", "slots": 10, "threshold": 95, "useEma": True,
+BT_DEFAULTS = {"index": DEFAULT_INDEX, "start": "2022-01", "slots": 10, "threshold": 95, "useEma": True,
                "cr": 75, "mr": 5, "cost": 1.0, "cashYield": 6, "capital": 1000000, "ranking": "ret12",
                "excludeLenders": True,
     # backtest tab: also leave out every other Financial Services company (RULES.md 1.4); off = only lenders are left out
