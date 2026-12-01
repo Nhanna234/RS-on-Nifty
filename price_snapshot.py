@@ -162,12 +162,17 @@ def build(market: str, out_path: str, work_dir: str | None = None, downloader=No
     symbols, source = universe_symbols(market, work_dir)
     store = bt_data.PriceStore(work_dir, downloader=downloader, suffix=settings.MARKETS[market]["yahoo_suffix"])
     cutoff = bt_data.last_cutoff(market=market)
-    stats = store.update(symbols, cutoff, need_date=bt_data.last_session_date(market=market))
+    need = bt_data.last_session_date(market=market)
+    stats = store.update(symbols, cutoff, need_date=need)
     priced = [s for s in symbols if (rec := store._get(s)) is not None and not rec["df"].empty]
     share = len(priced) / max(1, len(symbols))
+    # still missing after the update (Yahoo had not published them): the app fetches these again when it starts
+    lacking = [s for s in priced if store._get(s)["df"].index.max() < pd.Timestamp(need)
+               and store._get(s)["df"].index.max() >= pd.Timestamp(need) - pd.Timedelta(days=10)]
     summary = {"symbols": len(symbols), "priced": len(priced), "list": source,
                "previous": prev.get("stocks"), "latest": str(store.last_date(priced).date()) if priced else None,
-               "downloaded_full": stats["full"], "refreshed": stats["refreshed"], "failed": len(stats["failed"])}
+               "downloaded_full": stats["full"], "refreshed": stats["refreshed"], "failed": len(stats["failed"]),
+               "missing_latest_close": len(lacking), "with_gaps": len(store.gaps(priced, need))}
     if share < MIN_SHARE_WITH_DATA:
         raise RuntimeError(f"only {len(priced)} of {len(symbols)} stocks have prices; not publishing")
     with open(out_path, "wb") as fh:

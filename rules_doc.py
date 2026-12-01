@@ -116,6 +116,10 @@ def parameter_rows() -> list[tuple[str, str, str, str]]:
         ("Data", "When most stocks lack the latest close (holiday or late data), stocks asked first",
          f"{bt_data.LATE_PROBE}, once at least {round(bt_data.LATE_SHARE * 100)}% of recently fetched stocks lack it",
          "bt_data.py `LATE_PROBE`, `LATE_SHARE`"),
+        ("Data", "A stock missing a trading day in the middle is fetched again; days checked before the latest close",
+         f"{bt_data.GAP_WINDOW_DAYS} calendar days; a date is a trading day when at least {round(bt_data.GAP_SHARE * 100)}% "
+         f"of stocks have a price on it (needs {bt_data.GAP_MIN_STOCKS}+ stocks)",
+         "bt_data.py `GAP_WINDOW_DAYS`, `GAP_SHARE`, `GAP_MIN_STOCKS`"),
         ("Data", "Saved price file", f"GitHub release `{price_snapshot.SNAPSHOT_TAG}` of {price_snapshot.SNAPSHOT_REPO}: "
          + ", ".join(f"`{f}`" for f in price_snapshot.SNAPSHOT_FILES.values()), "price_snapshot.py `SNAPSHOT_REPO`, `SNAPSHOT_TAG`, `SNAPSHOT_FILES`"),
         ("Data", "Saved price file refreshed", "weekdays at 20:00 IST and 08:00 IST (GitHub Actions)", "`.github/workflows/price-snapshot.yml`"),

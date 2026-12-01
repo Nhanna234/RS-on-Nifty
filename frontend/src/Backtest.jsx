@@ -1265,6 +1265,24 @@ function CandTable({ rows, rankingLabel }) {
   );
 }
 
+/* Stocks with prices in the decision month but none on its last trading day: Yahoo left that day out, so their
+   month-end close (and their closing range, monthly return and 12-month return) is wrong, and the list may be too. */
+function MissingCloseBanner({ m, decidedAt }) {
+  const severe = m.count >= 10 || (m.chosen && m.chosen.length > 0);
+  const names = m.examples.join(", ") + (m.count > m.examples.length ? " and others" : "");
+  return (
+    <div className={`banner ${severe ? "banner-error" : "banner-run"}`} role={severe ? "alert" : undefined}>
+      {severe ? "Do not trade on this list yet. " : ""}
+      {m.count} {m.count === 1 ? "stock has" : "stocks have"} no price for {m.date}, the last trading day of {decidedAt}{" "}
+      ({names}), so {m.count === 1 ? "its" : "their"} {decidedAt} close is wrong
+      {m.chosen && m.chosen.length > 0 ? `, including ${m.chosen.join(", ")} in this list or next in line` : ""}.
+      {severe
+        ? " Yahoo has probably not published that day for them yet. The app asks again every 20 minutes; run the backtest again later and check that this warning has gone."
+        : " If they were suspended or stopped trading, ignore this."}
+    </div>
+  );
+}
+
 /* ---------- orders for the next open ---------- */
 function Orders({ o, rankingLabel }) {
   const [mode, setMode] = useState("fresh");
@@ -1321,6 +1339,8 @@ function Orders({ o, rankingLabel }) {
           If {o.expected} was a market holiday, ignore this.
         </div>
       )}
+
+      {o.missingClose && <MissingCloseBanner m={o.missingClose} decidedAt={o.decidedAt} />}
 
       {o.breadth && <BreadthBanner b={o.breadth} />}
 

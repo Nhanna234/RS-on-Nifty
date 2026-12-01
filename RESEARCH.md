@@ -34,6 +34,7 @@ Every question we have tested about the RS strategy, answered with the data behi
 | Default start month January 2022 | Today's index lists are closest to reality in recent years (survivorship) |
 | Not adopted | Stop losses, position caps, Nifty-trend filters, skipping stretched or jumpy stocks, looser sell levels, Ali's crash/floor rule, Setup A + second chance (Q1, Q5, Q20, Q23, Q26) |
 | Worth considering, not built | Minimum holding period of 5–6 months; splitting money between two rankings (Q22, Q24) |
+| Trade only on an orders list without a missing-price warning | On 1 Dec 2026 missing Yahoo prices changed two of December's ten stocks for a few hours; the app now repairs and warns (Q28) |
 
 ---
 
@@ -441,7 +442,28 @@ The script marks a candle when the close is above the 12-period EMA, the closing
 
 ---
 
-## 7. Not built yet
+## 7. Data problems
+
+### Q28. Why did December's list change during 1 December 2026?
+
+**Short answer: missing Yahoo prices, now fixed.** The list shown at 9 pm on 30 Nov and in the evening of 1 Dec was right. The list shown around noon on 1 Dec was wrong.
+
+- The saved price file was built at 10:21 am on 1 Dec (the 8 am job started late). At that moment Yahoo had no 30 Nov price for 257 of 748 stocks, and the file held a half-day row for 1 Dec.
+- A server restart loaded that file. The app only checked each stock's latest date (1 Dec), so it did not notice the missing 30 Nov. For those stocks November's close became the 27 Nov close.
+
+| Stock | November close used at noon (27 Nov) | Correct (30 Nov, NSE) | Effect at noon |
+|---|---|---|---|
+| Honasa | 512.55 | 531.90 | Closing range fell to 63% (below 75%): left out |
+| Craftsman | 12,005 | 12,150 | Ranked below the top 10 |
+| Emcure | 2,308.60 | 2,323.10 | Moved into the top 10 |
+
+- Rebuilding the list from that file with the app's own code gave exactly the noon list (8 stocks plus Emcure and Lumax Auto Tech). With the correct 30 Nov prices, the list has Honasa and Craftsman; Emcure and Lumax are 13th and 14th.
+- The fix (1 Dec 2026): half-day rows are never stored; a stock missing a trading day in the middle is fetched again; the orders panel warns in red when month-end prices are missing. Replaying the 10:21 file through the fixed code gives the correct list, and when Yahoo still lacks the day, the warning names the 242 affected stocks.
+- Lesson for live trading: act on the list only after the evening refresh on the first day, and only when the orders panel shows no price warning.
+
+---
+
+## 8. Not built yet
 
 - Skipping buys on circuit-locked days in the app's backtest (Q17).
 - A minimum holding period setting (Q24).
@@ -451,6 +473,9 @@ The script marks a candle when the close is above the 12-period EMA, the closing
 ---
 
 ## Change log
+
+**1 Dec 2026**
+- Added Q28: why December's list changed during 1 December (missing Yahoo prices), and the fix.
 
 **29 Nov 2026**
 - First version: all research from 27–29 Nov 2026 in question-and-answer form, with three new tests: minimum holding periods of 3–6 months (Q24), the contribution of circuit-band stocks (Q25), and Setup A + second chance and "breadth below 20% is a buy" re-tested on today's defaults (Q6, Q26).

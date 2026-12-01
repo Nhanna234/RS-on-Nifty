@@ -101,6 +101,10 @@ Daily prices are then turned into monthly candles: open = the month's first open
 - When the website starts with no stored prices, it downloads that file once (a few seconds) and then asks Yahoo only for the days after it. If the file cannot be downloaded, prices come from Yahoo as before; nothing else changes.
 - The saved file holds the same Yahoo prices the website would download itself; it changes speed, not results.
 
+**Unfinished days and missing days.**
+- A day's prices are kept only once that day is final (after 5 pm IST; US stocks after 8 pm New York time). Prices fetched during market hours, including a saved price file built then, hold a half day for today: that row is dropped, never stored as if it were the day's close.
+- Yahoo sometimes leaves a day out for some stocks and adds it later. After every update the app compares each stock's last 20 days with the trading days (dates on which at least a quarter of the stocks have a price). A stock that is missing a trading day in the middle is fetched again from a few days before the gap, at most every 20 minutes; when many stocks lack the same day, 5 are asked first, as for late data below. Before 1 Dec 2026 the app only checked each stock's latest date, so such a gap went unnoticed (see the change log).
+
 **Holidays and late data.** When at least half of the stocks that were fetched after the day's cutoff still lack that day's close (a market holiday the app does not know about, or Yahoo publishing late), the app asks Yahoo for 5 of them first. If none has the day yet, it waits 20 minutes before asking again instead of downloading every stock again. If any has it, all the missing stocks are fetched. When only a few stocks lack the day, they are fetched directly, as before.
 
 **4.2 Buy rule (checked at each month-end, for stocks not already held).** The backtest has two entry rules to choose from: the **RS rule** below (the default) and **Setup A + second chance** (4.12). With the RS rule, a stock qualifies when all of these are true:
@@ -176,6 +180,7 @@ A held stock is **never swapped** for a better candidate. It stays until a sell 
 - **Start fresh** (a new portfolio): the top qualifying stocks (4.2 or 4.12, ranked by 4.3), one per slot. Quantity = whole shares of (starting capital ÷ slots) at the month-end close; if one share costs more than that, the quantity is 0 and the app says so. "Next in line" lists five more; the backtest itself never uses them.
 - **Continue the backtest portfolio:** the backtest's own sells (with reasons), holdings to keep, and buys for the free slots, as portfolio weights.
 - If the latest closing prices have not reached Yahoo yet, the panel warns; the next run fetches them again (at most every 20 minutes; when most stocks lack the day, 5 are checked first, see 4.1).
+- If some stocks have prices in the decision month but none on its last trading day, their month-end close (and closing range, monthly return and 12-month return) would be wrong, so the panel names them. With 10 or more such stocks, or any of them in the list or next in line, it says in red not to trade on the list yet; with fewer, it notes that they may simply have been suspended.
 
 **5.2 The running month.** After the next month has started, the app shows that month's holdings (final: decided at the previous month-end) with their returns so far (provisional), what breadth would be and what the breadth rule would decide if the month closed at the latest prices, and what the rules would sell and buy (all provisional until the month ends).
 
@@ -207,7 +212,7 @@ A held stock is **never swapped** for a better candidate. It stays until a sell 
 
 These are recommendations for following the strategy with real money. The code does not enforce them.
 
-1. **Decide after the month has closed.** Run the backtest after 5 pm IST on the month's last trading day (after about 7 pm is safer, once Yahoo has the final prices). If the orders panel warns that prices are behind, wait and run again.
+1. **Decide after the month has closed.** Run the backtest after 5 pm IST on the month's last trading day (after about 7 pm is safer, once Yahoo has the final prices). If the orders panel warns that prices are behind, or that month-end prices are missing for some stocks, wait and run again; trade only on a list without such a warning.
 2. **Act only on final lists.** Do not trade on anything marked provisional.
 3. **Start fresh, and keep the start month fixed.** A new portfolio should use "Start fresh". Afterwards, always run with the month you started as the start month, so the app's holdings match yours.
 4. **Trade at the open.** Place orders in NSE's pre-open session (9:00 to 9:08 am) or right after 9:15 am on the first trading day of the month. Sell first, then buy.
@@ -339,6 +344,7 @@ The values the code uses. This section is generated from the code; the website a
 | Data | A day's prices count as final from, US stocks | 20:00 New York time | bt_data.py `SESSION_CUTOFF_US` |
 | Data | Missing latest close asked again after | 20 minutes | bt_data.py `REFETCH_MINUTES` |
 | Data | When most stocks lack the latest close (holiday or late data), stocks asked first | 5, once at least 50% of recently fetched stocks lack it | bt_data.py `LATE_PROBE`, `LATE_SHARE` |
+| Data | A stock missing a trading day in the middle is fetched again; days checked before the latest close | 20 calendar days; a date is a trading day when at least 25% of stocks have a price on it (needs 20+ stocks) | bt_data.py `GAP_WINDOW_DAYS`, `GAP_SHARE`, `GAP_MIN_STOCKS` |
 | Data | Saved price file | GitHub release `price-store` of Nhanna234/RS-on-Nifty: `prices_in.tar.gz`, `prices_us.tar.gz` | price_snapshot.py `SNAPSHOT_REPO`, `SNAPSHOT_TAG`, `SNAPSHOT_FILES` |
 | Data | Saved price file refreshed | weekdays at 20:00 IST and 08:00 IST (GitHub Actions) | `.github/workflows/price-snapshot.yml` |
 | Data | Saved price file published only if stocks with prices are at least | 90% | price_snapshot.py `MIN_SHARE_WITH_DATA` |
@@ -367,6 +373,9 @@ The values the code uses. This section is generated from the code; the website a
 ---
 
 ## 13. Change log
+
+**1 Dec 2026**
+- **Fixed: the orders list could change during the day.** On 1 Dec the saved price file was built at 10:21 am (GitHub started the 8 am job late), while Yahoo was missing 30 Nov for 257 of 748 stocks, and it held a half-day row for 1 Dec. A server restart loaded that file; because the app only checked each stock's latest date, the gap was not noticed, and for those stocks the 27 Nov close was used as November's close. December's list then showed Emcure and Lumax Auto Tech instead of Honasa and Craftsman until the evening refresh filled the gap. Now: half-day rows are never kept, a stock missing a trading day in the middle is fetched again, and the orders panel warns in red when month-end prices are missing (4.1, 5.1). The saved price file's summary also reports stocks still missing the latest close or a middle day.
 
 **29 Nov 2026 (3)**
 - Added a **Research** tab: every research question tested so far, with the data behind each answer, downloadable as a PDF (source: RESEARCH.md). No change to the screener or backtest rules.

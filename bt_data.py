@@ -43,6 +43,9 @@ SESSION_CUTOFF_US = (20, 0)         # US stocks: after 8 pm New York time (about
 REFETCH_MINUTES = 20                # a stock missing the latest close is asked again after this long
 LATE_SHARE = 0.5                    # if at least this share of stocks lack the latest close, the day is treated as
 LATE_PROBE = 5                      # a holiday or not yet published: only this many are asked, until one has it
+GAP_WINDOW_DAYS = 20                # a stock missing a trading day in this many days before the latest close is fetched again
+GAP_SHARE = 0.25                    # a date counts as a trading day when at least this share of stocks have a price on it
+GAP_MIN_STOCKS = 20                 # the gap check needs at least this many stocks to know the trading days
 MARKET_CLOCK = {"IN": (IST, SESSION_CUTOFF_IST), "US": (ZoneInfo("America/New_York"), SESSION_CUTOFF_US)}
 US_BENCH_TRI = "^SP500TR"           # S&P 500 Total Return Index on Yahoo
 US_BENCH_PRICE = "^GSPC"            # S&P 500 price index on Yahoo (fallback benchmark, and the US RS index)
@@ -131,9 +134,11 @@ class PriceStore:
     """Per-symbol daily OHLC cache (memory + disk), shared by every index and every user."""
 
     def __init__(self, cache_dir: str, downloader=None, batch: int = 50, pause: float = 1.0,
-                 suffix: str = ".NS"):
-        """suffix: added to each symbol for Yahoo (".NS" for NSE stocks, "" for US stocks)."""
+                 suffix: str = ".NS", market: str | None = None):
+        """suffix: added to each symbol for Yahoo (".NS" for NSE stocks, "" for US stocks).
+        market: "IN" or "US" (whose closing time decides when a day's prices are final); from the suffix if not given."""
         self.suffix = suffix
+        self.market = market or ("US" if suffix == "" else "IN")
         self.dir = cache_dir
         os.makedirs(cache_dir, exist_ok=True)
         self.lock = threading.Lock()
@@ -146,6 +151,14 @@ class PriceStore:
     def _path(self, sym: str) -> str:
         return os.path.join(self.dir, quote(sym, safe="") + ".pkl")
 
+    def _settled(self, df: pd.DataFrame, fetched: datetime) -> pd.DataFrame:
+        """Only days whose prices were final when they were fetched: a fetch during market hours (before the
+        cutoff) gets a half-day row for today, which would otherwise be kept as if it were the day's close."""
+        if df.empty:
+            return df
+        done = pd.Timestamp(last_session_date(fetched, self.market))
+        return df[df.index <= done] if df.index.max() > done else df
+
     def _get(self, sym: str) -> dict | None:
         if sym in self.mem:
             return self.mem[sym]
@@ -154,6 +167,7 @@ class PriceStore:
             try:
                 with open(p, "rb") as fh:
                     rec = pickle.load(fh)
+                rec["df"] = self._settled(rec["df"], rec["fetched"])     # files from older code may hold a half day
                 self.mem[sym] = rec
                 return rec
             except Exception:  # noqa: BLE001
@@ -162,6 +176,7 @@ class PriceStore:
 
     def _put(self, sym: str, df: pd.DataFrame, fetched: datetime):
         df = df[~df.index.duplicated(keep="last")].sort_index()
+        df = self._settled(df, fetched)
         rec = {"df": df.astype("float32"), "fetched": fetched}
         self.mem[sym] = rec
         try:
@@ -177,8 +192,63 @@ class PriceStore:
         full, stale, late = self._plan(symbols, fresh_after, need_date)
         return full, stale + late
 
+    def gaps(self, symbols, need_date) -> dict:
+        """Stocks missing a trading day in the GAP_WINDOW_DAYS before need_date although they have prices after it
+        (Yahoo sometimes leaves out a day for some stocks and adds it later). Trading days are the dates on which
+        at least GAP_SHARE of the stocks have a price. Returns {symbol: [missing dates]}."""
+        need = pd.Timestamp(need_date)
+        lo = need - pd.Timedelta(days=GAP_WINDOW_DAYS)
+        dates, n, recent = {}, 0, {}
+        for s in symbols:
+            rec = self._get(s)
+            if rec is None or rec["df"].empty:
+                continue
+            idx = rec["df"].index
+            win = idx[(idx >= lo) & (idx <= need)]
+            if len(win):
+                n += 1
+                recent[s] = idx
+                for d in win:
+                    dates[d] = dates.get(d, 0) + 1
+        if n < GAP_MIN_STOCKS:
+            return {}
+        sessions = sorted(d for d, c in dates.items() if c >= GAP_SHARE * n)
+        out = {}
+        for s, idx in recent.items():
+            have = set(idx[idx >= lo])
+            last = idx.max()
+            miss = [d for d in sessions if d not in have and idx.min() < d < last]
+            if miss:
+                out[s] = miss
+        return out
+
+    def missing_close(self, symbols, month: pd.Period) -> tuple:
+        """The last trading day of `month` (the latest date in it on which at least GAP_SHARE of the stocks have
+        a price) and the stocks with prices in that month but none on that day: their month-end close is wrong."""
+        lasts = {}
+        for s in symbols:
+            rec = self._get(s)
+            if rec is None or rec["df"].empty:
+                continue
+            idx = rec["df"].index
+            inm = idx[(idx >= month.start_time) & (idx <= month.end_time)]
+            if len(inm):
+                lasts[s] = (inm.max(), set(inm))
+        if len(lasts) < GAP_MIN_STOCKS:
+            return None, []
+        count = {}
+        for _, days in lasts.values():
+            for d in days:
+                count[d] = count.get(d, 0) + 1
+        sessions = [d for d, c in count.items() if c >= GAP_SHARE * len(lasts)]
+        if not sessions:
+            return None, []
+        last_day = max(sessions)
+        return last_day, sorted(s for s, (_, days) in lasts.items() if last_day not in days)
+
     def _plan(self, symbols, fresh_after: datetime, need_date=None) -> tuple[list, list, list]:
-        """(never fetched or empty and old, fetched before the cutoff, fetched since but missing need_date)."""
+        """(never fetched or empty and old, fetched before the cutoff, fetched since but missing need_date).
+        A stock fetched since the cutoff but missing a recent trading day in the middle (see gaps) counts as late."""
         full, stale, late = [], [], []
         now = now_ist()
         need = pd.Timestamp(need_date) if need_date is not None else None
@@ -192,6 +262,12 @@ class PriceStore:
             elif need is not None:
                 last = rec["df"].index.max()
                 if need - pd.Timedelta(days=10) <= last < need and rec["fetched"] < now - timedelta(minutes=REFETCH_MINUTES):
+                    late.append(s)
+        if need is not None:
+            taken = set(full) | set(stale) | set(late)
+            for s in self.gaps(symbols, need):
+                rec = self._get(s)
+                if s not in taken and rec["fetched"] < now - timedelta(minutes=REFETCH_MINUTES):
                     late.append(s)
         return full, stale, late
 
@@ -225,6 +301,24 @@ class PriceStore:
             full, stale, late = self._plan(symbols, fresh_after, need_date)
             now = now_ist()
             redo = []
+            # stocks missing a day in the middle (see gaps): refreshed from before the missing day. If many lack it,
+            # Yahoo probably still lacks it: ask a few first, and the rest only once one of them has it.
+            gap_map = self.gaps(symbols, need_date) if need_date is not None else {}
+            late_gap = [s for s in late if s in gap_map]
+            late = [s for s in late if s not in gap_map]
+            gap_go = []
+            if late_gap:
+                since = min(min(gap_map[s]) for s in late_gap)
+                key = ("gap", pd.Timestamp(need_date))
+                if len(late_gap) <= LATE_PROBE:
+                    gap_go = late_gap
+                elif now >= self._probe_after.get(key, now):
+                    probe = late_gap[:LATE_PROBE]
+                    redo += self._refresh(probe, now, since=since)
+                    if any(set(gap_map[s]) <= set(self._get(s)["df"].index) for s in probe if self._get(s) is not None):
+                        gap_go = late_gap[LATE_PROBE:]
+                    else:
+                        self._probe_after[key] = now + timedelta(minutes=REFETCH_MINUTES)
             if late:
                 recent = sum(1 for s in symbols if (r := self._get(s)) is not None and not r["df"].empty
                              and r["df"].index.max() >= pd.Timestamp(need_date) - pd.Timedelta(days=10))
@@ -241,15 +335,19 @@ class PriceStore:
                             self._probe_after[key] = now + timedelta(minutes=REFETCH_MINUTES)
                 else:
                     stale += late
-            stats = {"full": len(full), "refreshed": len(stale), "re-downloaded": 0, "failed": []}
-            total = len(full) + len(stale)
+            stats = {"full": len(full), "refreshed": len(stale) + len(gap_go), "re-downloaded": 0, "failed": [],
+                     "gaps": len(late_gap)}
+            total = len(full) + len(stale) + len(gap_go)
+            if gap_go:
+                redo += self._refresh(gap_go, now, progress, total, since=min(min(gap_map[s]) for s in gap_go))
             if total == 0 and not redo:
                 return stats
             cutoff_old = pd.Timestamp(now.date()) - pd.Timedelta(days=40)
             old = [s for s in stale if self._get(s)["df"].index.max() < cutoff_old]
             stale = [s for s in stale if s not in old]
             full = full + old
-            redo += self._refresh(stale, now, progress, total)
+            stale_gaps = [min(gap_map[s]) for s in stale if s in gap_map]
+            redo += self._refresh(stale, now, progress, total, since=min(stale_gaps) if stale_gaps else None)
             full_all = full + redo
             stats["re-downloaded"] = len(redo)
             if full_all:
@@ -264,14 +362,17 @@ class PriceStore:
                         self._put(s, df, now)
             return stats
 
-    def _refresh(self, stale, now, progress=None, total=None) -> list:
-        """Adds the latest days to stocks already stored. Returns the stocks whose history Yahoo re-adjusted
-        (they need a full download)."""
+    def _refresh(self, stale, now, progress=None, total=None, since=None) -> list:
+        """Adds the latest days to stocks already stored (and, with `since`, every day from a little before that
+        date, to fill a gap). Returns the stocks whose history Yahoo re-adjusted (they need a full download)."""
         redo = []
         if not stale:
             return redo
         last = min(self._get(s)["df"].index.max() for s in stale)
-        start = (last - timedelta(days=12)).strftime("%Y-%m-%d")
+        first = last - timedelta(days=12)
+        if since is not None:
+            first = min(first, pd.Timestamp(since) - timedelta(days=5))
+        start = first.strftime("%Y-%m-%d")
         got = self._fetch(stale, start, progress, 0, total or len(stale))
         for s in stale:
             prev = self._get(s)["df"]
@@ -279,7 +380,7 @@ class PriceStore:
             if new is None or new.empty:
                 self._put(s, prev, now)              # nothing new (holiday): keep
                 continue
-            common = prev.index.intersection(new.index)
+            common = prev.index.intersection(new.index)[:-1]     # the newest shared day may have been revised
             if len(common):
                 ratio = (new.loc[common, "Close"] / prev.loc[common, "Close"].astype("float64")).dropna()
                 if len(ratio) and (ratio - 1).abs().max() > 0.002:

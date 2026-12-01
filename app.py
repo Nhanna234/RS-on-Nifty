@@ -750,6 +750,11 @@ def bt_settings_rows(universe, start, end, p, market, bench_source):
     ]
 
 
+def with_data_syms(monthly):
+    """The stocks that have monthly prices."""
+    return list(monthly["Close"].columns)
+
+
 def run_backtest(req, progress=None):
     """Runs one backtest request from the dashboard and returns a JSON-safe result."""
     ctx = prepare_backtest(req, progress)
@@ -776,6 +781,12 @@ def run_backtest(req, progress=None):
         orders["dataTo"] = data_to_label
         orders["pricesBehind"] = bool(data_to is not None and data_to.date() < session and not started)
         orders["expected"] = pd.Timestamp(session).strftime("%d %b %Y")
+        # stocks whose month-end close is missing (Yahoo left that day out): their November candle is wrong
+        last_day, no_close = store.missing_close(with_data_syms(monthly), end)
+        if no_close:
+            orders["missingClose"] = {"date": last_day.strftime("%d %b %Y"), "count": len(no_close),
+                                      "examples": no_close[:8], "chosen": sorted(set(no_close) & {
+                                          r["symbol"] for r in orders["fresh"]["buys"] + orders["fresh"]["reserve"]})}
 
     # the running month: final holdings, provisional returns and next-month changes
     live = None
